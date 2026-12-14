@@ -1,216 +1,141 @@
 # AGENTS.md – Regeln für "Angular Material Extended"
 
-> Verbindliches Regelwerk für ALLE Agents (KI & Humans), die an diesem Repository arbeiten. MUSS vor jeder Arbeit gelesen werden.
+> Verbindlich für ALLE Agents (KI & Humans) in diesem Repository. Vor jeder Arbeit lesen.
 
 > **Nur Regeln, keine Entscheidungen:** Diese Datei enthält ausschließlich Regeln — Anweisungen, die für jede Arbeit in diesem Repo gelten. Dauerhafte Entscheidungen, Begründungen, Messwerte und Historie gehören nicht hierher, sondern in `docs/`/`features/` bzw. die Projekt-Doku; offene Punkte nach `AGENTS.todo.md`; Erledigtes in die Git-Historie.
 
 ## 0. TL;DR
 
-- Plan in [`AGENTS.todo.md`](./AGENTS.todo.md) FÜHREN – nichts ohne Task-Eintrag bauen.
+- Plan in [`AGENTS.todo.md`](./AGENTS.todo.md) führen – nichts ohne Task-Eintrag bauen.
 - Angular v22, **Standalone + Signals + Zoneless**, **pnpm** ausschließlich.
-- **KEIN Inline-CSS** – immer externe `.scss` via `styleUrl`. Selector-Prefix: **`rui-`**.
+- **Kein Inline-CSS** – immer externe `.scss` via `styleUrl`. Selector-Prefix: **`rui-`**.
 - Keine Commits/Pushes ohne explizite Anweisung.
-
----
 
 ## 1. Plan-Pflicht
 
-- Vor Beginn einer Aufgabe MUSS der Task in [`AGENTS.todo.md`](./AGENTS.todo.md) als `- [ ]` existieren, vor Beginn auf `- [~]`, danach auf `- [x]`.
-- Neue Erkenntnisse/Follow-ups werden als Sub-Tasks ergänzt.
+- Vor Beginn MUSS der Task in [`AGENTS.todo.md`](./AGENTS.todo.md) als `- [ ]` existieren, vor Beginn auf `- [~]`, danach auf `- [x]`. Neue Erkenntnisse/Follow-ups als Sub-Tasks ergänzen.
 
 ## 2. Projekt-Identität
 
-|                 |                                                        |
-| --------------- | ------------------------------------------------------ |
-| Display-Name    | Angular Material Extended                              |
-| npm-Package     | `@all-the.rest/mat-extended` (+ Secondary Entrypoints) |
-| Selector-Prefix | `rui-` (z.B. `<rui-cropper>`)                          |
-| GitHub Repo     | `reisi007/angular-material-extended`                   |
-| Lizenz          | MIT                                                    |
-| Package Manager | **pnpm** (ausschließlich)                              |
+- Display-Name: Angular Material Extended · npm-Package: `@all-the.rest/mat-extended` (+ Secondary Entrypoints) · GitHub: `all-the-rest/angular-material-extended` · Lizenz: MIT · Package Manager: **pnpm**.
+- **Unofficial-Disclaimer** (Community-Erweiterung, nicht mit Google/Angular-Team affiliiert) MUSS in jeder README erhalten bleiben.
 
-> **Unofficial-Disclaimer**: Community-Erweiterung, NICHT mit Google/Angular-Team affiliiert. Disclaimer MUSS in jeder README erhalten bleiben.
+## 3. Tooling & Befehle
 
-## 3. Tooling & Versions
+- Node `>=22`, pnpm über `packageManager`/`engines.pnpm` gepinnt; Angular + Material/CDK v22 oder neuestes gemeinsames Stable (M3 Theming); Monorepo: Nx; Tests: Vitest.
+- **Keine** `npm install`/`yarn` – immer `pnpm install`/`pnpm add`; `pnpm-lock.yaml` MUSS committet werden.
 
-|                        |                                                    |
-| ---------------------- | -------------------------------------------------- |
-| Node                   | `>=22`                                             |
-| Package Manager        | **pnpm** (`engines.pnpm` in `package.json` setzen) |
-| Angular                | v22 (oder neuestes stable)                         |
-| Angular Material + CDK | v22 (M3 Theming)                                   |
-| Monorepo               | Nx                                                 |
-| Test-Runner            | Vitest (`vitest-angular` executor)                 |
+```bash
+pnpm install
+pnpm nx build mat-extended   # Library (packages/mat-extended, → dist/)
+pnpm nx test mat-extended    # Unit-Tests (Vitest, Executor @nx/angular:unit-test)
+pnpm nx lint mat-extended    # ESLint (maxWarnings: 0)
+pnpm nx build demo           # Demo-App
+pnpm nx e2e demo-e2e         # Playwright E2E
+pnpm nx serve demo           # Demo lokal (Root-Script: pnpm dev)
+```
 
-- **KEINE** `npm install` / `yarn` – IMMER `pnpm install` / `pnpm add`. Lockfile `pnpm-lock.yaml` MUSS committed werden.
+## 4. Code-Stil (Angular v22)
 
-## 4. Code-Style (Angular v22)
+- **Standalone Components only** – keine NgModules.
+- **Signals first**: `input()`, `output()`, `model()`, `computed()`, `signal()`, `effect()`. **Keine** `@Input()`/`@Output()`, **kein** `EventEmitter`.
+- Signal-Inputs in Templates **immer mit `()`** aufrufen (z. B. `disabled()`, `values()`); fehlende `()` → NG8109 und MÜSSEN vor Commit behoben werden.
+- **Control Flow**: `@if`, `@for`, `@switch` – keine Structural Directives.
+- **Zoneless**: keine `setTimeout`/`zone.run`-Hacks.
+- **Strict TS** für Library und Demo: `strict: true`; auch ohne konfiguriertes `noUncheckedIndexedAccess` Indexzugriffe so behandeln, als wäre es aktiv. Kein `any` ohne Begründung.
 
-- **STANDALONE COMPONENTS ONLY** – keine NgModules.
-- **Signals first**: `input()`, `output()`, `model()`, `computed()`, `signal()`, `effect()`. **KEINE** `@Input()`/`@Output()`, **KEINE** `EventEmitter`.
-- **Signal Inputs IMMER mit `()` aufrufen** in Templates (z.B. `disabled()`, `value()`). Fehlende `()` verursachen Angular-Diagnostic NG8109 und MÜSSEN vor Commit behoben werden.
-- **Control Flow**: `@if`, `@for`, `@switch` – KEINE structural directives.
-- **Zoneless**: KEINE `setTimeout`/`zone.run`-Hacks.
-- **strict TS**: `strict: true`, `noUncheckedIndexedAccess`, keine `any` ohne Begründung.
+## 5. Styling
 
-## 5. Styling-Regeln (Library vs. Demo)
+- **Library**: komponenteneigene SCSS via `styleUrl` (kein Inline-`styles`, kein `<style>` in Templates), semantische Klassennamen mit `rui-`-Prefix (z. B. `.rui-toast__message`), **keine Tailwind-Utilities** in Library-Templates, M3-Tokens konsequent (`var(--mat-sys-*)`, keine Hardcoded-Farben/-Pixel), `ViewEncapsulation` Standard `Emulated`, kein `::ng-deep`.
+- **Demo** (`apps/demo/src/styles.scss`): Angular-Material-M3-Theme (`mat.theme(...)`) + SCSS. Fakt: Tailwind ist derzeit nicht eingerichtet; Demo-Styling nicht als Tailwind voraussetzen oder Utilities ohne explizite Einrichtung einführen. Falls Tailwind aktiviert wird: ausschließlich Tailwind v4 via `@tailwindcss/postcss`, Content-Scan nur `apps/demo/src/`, M3-Tokens via Arbitrary Values (z. B. `bg-[var(--mat-sys-surface)]`); keine Tailwind-Utilities in Library-Templates.
 
-### Library-Komponenten (eigenständig, pure CSS)
+## 6. Verbot von eslint-disable
 
-- **Komponenteneigene SCSS via `styleUrl`**: Kein Inline-`styles`, kein Inline-`<style>` in Templates.
-- **Semantische Klassennamen** mit `rui-`-Prefix (z.B. `.rui-toast__message`).
-- **Keine Tailwind-Utilities** in Library-Templates.
-- **M3-Tokens konsequent**: `var(--mat-sys-*)`, keine hardcoded Farben/Pixel-Werte.
-- **ViewEncapsulation**: Standard `Emulated`. Kein `::ng-deep`.
+- **Keine** `eslint-disable`/`eslint-disable-next-line`/`eslint-disable-line`-Kommentare, **kein** `// @ts-ignore`/`// @ts-expect-error`. Pre-existing Lint-Fehler MÜSSEN vor dem Commit behoben werden.
 
-### Demo-App (Tailwind erlaubt)
+## 7. Definition of Done
 
-- **Tailwind CSS v4** (PostCSS via `@tailwindcss/postcss`).
-- M3-Tokens via Arbitrary-Values (`bg-[var(--mat-sys-surface)]`).
-- Content scannt **ausschließlich** `apps/demo/src/`.
+- Implementierung vollständig inkl. aller Inputs/Outputs/Signals; ≥80 % Coverage (Statements + Branches + Functions); Playwright-E2E mit Mobile Chrome **und** Desktop Chrome; A11y (Keyboard, ARIA, Focus); Demo-Seite vorhanden (§17); keine eslint-disable-Kommentare.
+- Erst `[x]` in `AGENTS.todo.md`, wenn die GitHub Action (§18) grün durchläuft.
 
-## 6. Verbot von eslint-disable-Kommentaren
+## 8. Changelog
 
-- **KEINE** `eslint-disable`-, `eslint-disable-next-line`- oder `eslint-disable-line`-Kommentare.
-- **KEINE** `// @ts-ignore` oder `// @ts-expect-error`.
-- Pre-existing Lint-Fehler MÜSSEN vor dem Commit behoben werden.
-
-## 7. Definition of Done (DoD)
-
-| Kriterium            | Beschreibung                                                                   |
-| -------------------- | ------------------------------------------------------------------------------ |
-| Implementierung      | Code vollständig inkl. aller Inputs/Outputs/Signals                            |
-| Unit-Tests           | ≥80% Coverage (Statements + Branches + Functions)                              |
-| E2E-Tests            | Playwright-Tests mit mobile Chrome + Desktop Chrome                            |
-| CI-Pipeline          | `pnpm nx test` + `pnpm nx lint` + Playwright E2E laufen grün in GitHub Actions |
-| Barrierefreiheit     | Keyboard-Navigation, ARIA-Labels, Focus-Management                             |
-| Demo-Seite           | Feature wird in der Demo-App demonstriert                                      |
-| Keine eslint-disable | Alle Lint-Regeln werden eingehalten                                            |
-
-> Ein Feature ist erst dann `[x]`, wenn die GitHub Action grün durchläuft.
-
-## 8. Changelog.md (Release Notes)
-
-- **Pflicht**: Jede Änderung MUSS vor dem Release in `CHANGELOG.md` eingetragen werden.
-- **Format**: Keep a Changelog mit SemVer (`## [x.y.z] – YYYY-MM-DD`).
-- **Kategorien**: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.
-- **Unreleased**: Neue Änderungen unter `## [Unreleased]`, nicht direkt in versionierte Sektion.
-- **Einträge**: Eigener Bullet-Punkt pro Änderung, keine leeren Einträge.
+- Jede Änderung vor dem Release in `CHANGELOG.md` eintragen; Keep-a-Changelog/SemVer (`## [x.y.z] – YYYY-MM-DD`, Kategorien `Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`); Neues unter `## [Unreleased]`; eigener Bullet pro Änderung, keine leeren Einträge.
 
 ## 9. Forms-Integration
 
-Jede form-fähige Komponente MUSS beides unterstützen:
+- Jede form-fähige Komponente unterstützt beides: **Reactive Forms** via `ControlValueAccessor` (Helper: `packages/mat-extended/src/common/control-value-accessor.ts`, Basisklasse `RuiValueAccessor`) und **Signal-API** via `model()` parallel (Muster wie `readonly croppedImage = model<string>()`).
 
-1. **Reactive Forms** via `ControlValueAccessor` (Helper in `libs/mat-extended/src/lib/common/control-value-accessor.ts`).
-2. **Signal-API** via `model()` parallel.
+### 9.1 Composable Form Fields – kein internes `mat-form-field`
 
-```ts
-export class RuiCropper extends RuiValueAccessor<string> implements ControlValueAccessor {
-  readonly croppedImage = model<string>(); // parallele Signal-API
-}
-```
-
-### 9.1 Composable Form Fields – KEIN internes `mat-form-field`
-
-- **Komponenten sind composable, NICHT self-contained.** `mat-form-field` MUSS vom Consumer gekapselt werden.
-- **KEINE** `<mat-form-field>` in Library-Komponenten-Templates. Der Consumer entscheidet über Appearance, Label, Hint, Error.
-- Komponenten rendern nur das native Input/Select/Textarea und binden auf `matInput`/`matSelect` etc.
-- **Showcase-Code** in der Demo MUSS immer `<mat-form-field>` zeigen:
-
-```html
-<!-- RICHTIG -->
-<mat-form-field appearance="outline">
-  <mat-label>Fruits</mat-label>
-  <mat-select multiple>
-    @for (opt of options(); track opt) {
-      <mat-option [value]="opt">{{ opt }}</mat-option>
-    }
-  </mat-select>
-</mat-form-field>
-
-<!-- FALSCH – mat-form-field inside der Komponente -->
-<rui-multi-select [options]="fruits" [(values)]="selected" />
-```
+- Komponenten sind composable, **nicht** self-contained: **kein** `<mat-form-field>` in Library-Templates; der Consumer kapselt Appearance/Label/Hint/Error und entscheidet selbst. Komponenten rendern nur das native Input/Select/Textarea und binden auf `matInput`/`matSelect` etc.
+- Falsch: `<rui-multi-select [options]="fruits" [(values)]="selected" />` ohne umgebendes Form Field. Richtig (und so in der Demo zu zeigen): `<mat-form-field appearance="outline">` mit `<mat-label>` + Komponente + Hint/Error darin.
 
 ## 10. Theming
 
-- **NIEMALS** hardcoded Farben. Alle Farben über M3-Tokens (`--mat-sys-*`) oder Custom-Tokens aus `_tokens.scss`.
-- Pro Komponente: Sass-Partial `_theming.scss`.
+- **Niemals** hardcodierte Farben – immer M3-Tokens (`--mat-sys-*`) oder Custom-Tokens aus `packages/mat-extended/src/theme/_tokens.scss`.
+- **Fakt:** Die derzeit gemeinsam genutzten Theme-/Token-Partials liegen unter `packages/mat-extended/src/theme/` (`_tokens.scss`, `_theming.scss`).
+- **Regel:** Pro Komponente ist ein eigener `_theming.scss`-Partial für ihr Komponenten-Theming anzulegen. Gemeinsame Token-Definitionen bleiben im zentralen `_tokens.scss`; die vorhandenen zentralen Partials ersetzen keine Komponenten-Partials.
 
-## 11. SSR (Server-Side Rendering)
+## 11. SSR
 
-- Browser-APIs NUR via Guard aus `libs/mat-extended/src/lib/common/platform.ts`.
-- Overlay/DOM-Manipulation erst nach SSR-Check.
+- Browser-APIs **nur** via Guard aus `packages/mat-extended/src/common/platform.ts`. Overlay-/DOM-Manipulation erst nach SSR-Check.
 
-## 12. Tests (STRICT – zentrale Library!)
+## 12. Tests (strikt – zentrale Library)
 
-> Kein Feature-Code ohne begleitende Tests.
+- Kein Feature-Code ohne Tests. Runner: Vitest (`@nx/angular:unit-test` in `packages/mat-extended/project.json`, `@analogjs/vitest-angular`).
+- Jede öffentliche Methode/Komponente/Directive/Pipe/Service MUSS einen `.spec.ts`-Test haben; Coverage ≥80 % (Statements + Branches + Functions); A11y-Tests (Keyboard, ARIA, Focus) verpflichtend für interaktive Komponenten.
+- Vor jedem Commit MUSS `pnpm nx test mat-extended` grün sein. Sub-Agents erstellen immer auch Tests; für **jeden Bug** zuerst einen reproduzierenden Test schreiben.
 
-- **Test-Runner**: Vitest (`vitest-angular` executor via `@angular/build:unit-test`).
-- JEDE öffentliche Methode/Komponente/Directive/Pipe/Service MUSS einen `.spec.ts`-Test haben.
-- **Coverage-Pflicht**: ≥ 80% (Statements + Branches + Functions).
-- A11y-Tests (Keyboard, ARIA, Focus) sind **verpflichtend** für interaktive Komponenten.
-- VOR jedem Commit: `pnpm nx run-many -t test` MUSS grün sein.
-- Sub-Agents MUSSEN immer auch Tests erstellen. Ohne Tests wird kein Code akzeptiert.
-- **Bug-Fix-Regel**: Für JEDEN Bug MUSS ein reproduzierender Test geschrieben werden.
+## 13. Accessibility
 
-## 13. Accessibility (A11y)
-
-- Tastatur-bedienbar, ARIA-Rollen/Labels wo sinnvoll, Focus-Management bei Overlays, mindestens WCAG AA.
-- Bei Dialogen/Toasts: `aria-live` für dynamische Content-Updates.
+- Tastatur-bedienbar, ARIA-Rollen/-Labels wo sinnvoll, Focus-Management bei Overlays, mindestens WCAG AA; bei Dialogen/Toasts `aria-live` für dynamische Updates.
 
 ## 14. Commits & Branches
 
-- **Conventional Commits**: `feat(scope):`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `perf:`, `BREAKING CHANGE:` im Footer.
-- Branch-Naming: `feat/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`.
-- **KEINE** Merge-Commits ohne Begründung – Rebease bevorzugt.
+- Conventional Commits (`feat(scope):`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `perf:`, `BREAKING CHANGE:` im Footer); Branches `feat/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`; keine Merge-Commits ohne Begründung – Rebase bevorzugt.
 
 ## 15. Selector & Naming
 
-- **Selector-Prefix**: `rui-`. Dateinamen: `kebab-case.ts`. Klassen: `PascalCase` mit `Rui`-Prefix.
-- Public APIs in `index.ts` pro Secondary Entry Point. Interfaces/Types: `Rui*`-Prefix.
+- Prefix `rui-`; Dateinamen `kebab-case.ts`; Klassen `PascalCase` mit `Rui`-Prefix; Public APIs in `index.ts` pro Secondary Entry Point; Interfaces/Types mit `Rui*`-Prefix.
 
 ## 16. Publikation & Library-Struktur
 
-- Jede Komponente = eigener Secondary Entry Point (`ng-package.json` + `package.json`).
-- `peerDependencies`: `@angular/core`, `@angular/common`, `@angular/forms`, `@angular/material` – NIEMALS als runtime-dep.
-- Vor `pnpm publish`: `pnpm nx build mat-extended` MUSS grün sein.
-- Versioning: SemVer. Bei `v0.x.x` sind Breaking Changes in Minor-Versionen erlaubt.
+- Jede Komponente = eigener Secondary Entry Point (`ng-package.json` + `package.json` je Komponente unter `packages/mat-extended/`).
+- `peerDependencies` (`@angular/core`, `@angular/common`, `@angular/forms`, `@angular/material`, `rxjs`) niemals als Runtime-Dependency.
+- Vor Publish MUSS `pnpm nx build mat-extended` grün sein. SemVer; bei `v0.x.x` sind Breaking Changes in Minor-Versionen erlaubt. Release läuft über `v*`-Tag → `release.yml` (§18).
 
 ## 17. Demo-App
 
-- JEDE Komponente MUSS eine Demo-Seite in `apps/demo/src/app/pages/` haben.
-- Demo-Seiten-Struktur: `# heading` → `<ui example>` → `<rui-showcase-code [html]="..." [ts]="...">`.
-- Form-Integration: Jede form-fähige Komponente MUSS alle 3 Paradigmen zeigen (Template-driven, Reactive, Signal).
-- **Form-Components in Demo**: Immer in `<mat-form-field>` wrappen (composable Pattern, siehe 9.1).
+- Jede Komponente MUSS eine Demo-Seite in `apps/demo/src/app/pages/` haben; Aufbau `# heading` → `<ui example>` → `<rui-showcase-code [html]="..." [ts]="...">`.
+- Form-fähige Komponenten zeigen alle 3 Paradigmen (Template-driven, Reactive, Signal) und werden immer in `<mat-form-field>` gewrappt (§9.1).
 
 ## 18. CI/CD
 
-- `ci.yml`: PRs + `main` → lint, test, build.
-- `release.yml`: semver-Tag → npm publish.
-- `ci.yml`-Job `deploy-demo`: `main` → Demo-Build → GitHub Pages.
+- `ci.yml` (PRs + `main`): `pnpm nx test mat-extended --parallel=4`, `pnpm nx lint mat-extended`, `pnpm nx build mat-extended`; E2E-Job baut Library + Demo und fährt Playwright gegen `apps/demo-e2e`; `deploy-demo` (nur `main`, nach grünem Test+E2E) → Demo nach GitHub Pages.
+- `release.yml` (`v*`-Tag): Build/Test/Lint/Demo/E2E → npm-Publish `--provenance --access public` → GitHub Release aus der CHANGELOG-Sektion der Version.
 
 ## 19. Agent-Verhalten
 
-- **KEINE** `pnpm add` ohne Rückfrage. Bei Unsicherheit: nachfragen.
-- VOR jedem Commit: `pnpm nx lint --fix` + `pnpm nx test` + `pnpm nx build demo` + `pnpm nx e2e demo-e2e`. Erst committen wenn alle grün.
-- Lint IMMER mit `--fix`. Bei Fehlern: vollen Output lesen, nicht retry.
-- **Build-Warnings (NG8109, Angular Compiler) NIE ignorieren** — vor jedem Commit `pnpm nx run-many -t build test --skip-nx-cache` auf Warnungen prüfen und beheben.
-- Tasks in `AGENTS.todo.md` sofort aktualisieren. Tab-Größe: 2 Spaces.
-- **AI-Tool-Ordner** (`.opencode/`, `.agents/`, etc.) werden NIEMALS committed.
+- **Keine** `pnpm add` ohne Rückfrage; bei Unsicherheit nachfragen.
+- Vor jedem Commit: `pnpm nx lint mat-extended` (mit `fix`-Option des Executors), `pnpm nx run-many -t build test --skip-nx-cache` über den Workspace (einschließlich `demo:build` und dem von `@nx/vitest` abgeleiteten `demo:test`) und `pnpm nx e2e demo-e2e` – erst committen, wenn alle grün. Lint immer mit Fix; bei Fehlern vollen Output lesen, nicht retry.
+- **Build-Warnungen (NG8109, Angular Compiler) nie ignorieren**: beide Builds mit `--skip-nx-cache` prüfen und Warnungen vor dem Commit beheben.
+- `AGENTS.todo.md` sofort aktualisieren; Tab-Größe 2 Spaces. **AI-Tool-Ordner** (`.opencode/`, `.agents/` etc.) NIEMALS committen.
 
 ### 19.1 Build-Agent-Delegation
 
-- Der Build-/Verify-Flow (pull → delegieren → verifizieren → committen → pushen + CI) folgt dem Skill `build-verify` (`agents-skills`), Kernregel: `.agents/rules/build-verify.md`. Er wird hier nicht wiederholt.
-- Commit-Schema und Amend-vs.-neuer-Commit: Skill `build-verify`; Conventional Commits zusätzlich §14.
-- **Wann** etwas grün sein muss, steht in §19.
+- Build-/Verify-Flow (pull → delegieren → verifizieren → committen → pushen + CI) folgt dem Skill `build-verify` (`agents-skills`), Kernregel `.agents/rules/build-verify.md` – hier nicht wiederholt. Commit-Schema/Amend-vs.-neuer-Commit: `build-verify`; Conventional Commits zusätzlich §14. **Wann** etwas grün sein muss, steht oben.
 
 ## 20. Parallelisierung & Sub-Agents
 
-- **Sequentielles Scaffolding** läuft seriell im Haupt-Agent.
-- **Parallelisierbar**: CI/CD-YAMLs, Konfigs, READMEs, Skeleton-Tests.
-- **Implementierung + Validierung** im selben Sub-Agent (keine getrennten Sub-Agents für Code + Test).
-- Sub-Agents arbeiten dateibasiert, Ergebnisse werden vom Haupt-Agent geprüft.
+- Sequentielles Scaffolding läuft seriell im Haupt-Agent; parallelisierbar sind CI/CD-YAMLs, Konfigs, READMEs, Skeleton-Tests. Implementierung + Validierung im selben Sub-Agent (keine getrennten Sub-Agents für Code + Test); Sub-Agents arbeiten dateibasiert, Ergebnisse prüft der Haupt-Agent.
+
+## 21. Bedingte Routen
+
+- Neue Komponente → §9/§9.1 (Forms/composable), §12 (Tests), §16 (Entry Point), §17 (Demo) als eine Einheit erledigen.
+- Browser-/Overlay-Code berührt → §11 (`platform.ts`) zuerst lesen.
+- Styling/Farben berührt → §5 + §10 (Library-Tokens, kein Tailwind in der Library).
+- Release steht an → §8 (CHANGELOG/Unreleased) + §16 + `release.yml`-Ablauf (§18).
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
