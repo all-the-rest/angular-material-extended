@@ -432,6 +432,19 @@ describe('RuiFileUpload', () => {
     await vi.waitFor(() => expect(handlerSpy).toHaveBeenCalledTimes(2));
   });
 
+  it('uploads only the new files across successive autoUpload selections', async () => {
+    const fixture = TestBed.createComponent(RuiFileUpload);
+    const comp = fixture.componentInstance;
+    const handler = vi.fn().mockResolvedValue(undefined);
+    fixture.componentRef.setInput('autoUpload', true);
+    fixture.componentRef.setInput('uploadHandler', handler);
+    comp.processFiles([createMockFile('a.txt', 100, 'text/plain')]);
+    await vi.waitFor(() => expect(comp.files()[0].status).toBe('done'));
+    comp.processFiles([createMockFile('b.txt', 100, 'text/plain')]);
+    await vi.waitFor(() => expect(comp.files()[1].status).toBe('done'));
+    expect(handler.mock.calls.map(([item]) => item.file.name)).toEqual(['a.txt', 'b.txt']);
+  });
+
   it('generates unique IDs for multiple files', () => {
     const fixture = TestBed.createComponent(RuiFileUpload);
     const comp = fixture.componentInstance;

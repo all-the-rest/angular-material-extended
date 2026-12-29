@@ -270,7 +270,7 @@ export class RuiFileUpload extends RuiValueAccessor<RuiFileItem[]> {
 
   async startUpload(): Promise<void> {
     const handler = this.uploadHandler();
-    const currentFiles = this.files();
+    const currentFiles = this.files().filter(item => item.status !== 'done' && item.status !== 'uploading');
 
     if (currentFiles.length === 0) return;
 
