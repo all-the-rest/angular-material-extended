@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- File upload: skip already completed and in-flight files when starting another upload.
+
 - Date adapter: `RuiDateAdapter` is now decorated with `@Injectable()` — removes the DI deprecation warning ("inherits its @Injectable decorator … will become an error in a future version of Angular") when provided via `{ provide: DateAdapter, useClass: RuiDateAdapter }`
 
 ## [0.1.5] – 2026-07-30

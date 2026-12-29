@@ -432,6 +432,48 @@ describe('RuiFileUpload', () => {
     await vi.waitFor(() => expect(handlerSpy).toHaveBeenCalledTimes(2));
   });
 
+  it('uploads only the new files across successive autoUpload selections', async () => {
+    const fixture = TestBed.createComponent(RuiFileUpload);
+    const comp = fixture.componentInstance;
+    const handler = vi.fn().mockResolvedValue(undefined);
+    fixture.componentRef.setInput('autoUpload', true);
+    fixture.componentRef.setInput('uploadHandler', handler);
+    comp.processFiles([createMockFile('a.txt', 100, 'text/plain')]);
+    await vi.waitFor(() => expect(comp.files()[0].status).toBe('done'));
+    comp.processFiles([createMockFile('b.txt', 100, 'text/plain')]);
+    await vi.waitFor(() => expect(comp.files()[1].status).toBe('done'));
+    expect(handler.mock.calls.map(([item]) => item.file.name)).toEqual(['a.txt', 'b.txt']);
+  });
+
+  it('reserves queued files across overlapping autoUpload selections and allows retry', async () => {
+    const fixture = TestBed.createComponent(RuiFileUpload);
+    const comp = fixture.componentInstance;
+    let finishA!: () => void;
+    const pendingA = new Promise<void>(resolve => { finishA = resolve; });
+    let attemptsB = 0;
+    const handler = vi.fn(async (item: RuiFileItem) => {
+      if (item.file.name === 'a.txt') await pendingA;
+      if (item.file.name === 'b.txt' && ++attemptsB === 1) {
+        throw new Error('retry needed');
+      }
+    });
+    fixture.componentRef.setInput('autoUpload', true);
+    fixture.componentRef.setInput('uploadHandler', handler);
+    comp.processFiles([createMockFile('a.txt', 100, 'text/plain'), createMockFile('b.txt', 100, 'text/plain')]);
+    comp.processFiles([createMockFile('c.txt', 100, 'text/plain')]);
+    await vi.waitFor(() => expect(comp.files()[2].status).toBe('done'));
+    expect(handler.mock.calls.map(([item]) => item.file.name)).toEqual(['a.txt', 'c.txt']);
+    expect(comp.status()).toBe('uploading');
+    finishA();
+    await vi.waitFor(() => expect(comp.status()).toBe('error'));
+    expect(handler.mock.calls.map(([item]) => item.file.name)).toEqual(['a.txt', 'c.txt', 'b.txt']);
+    const failed = comp.files()[1];
+    comp.onItemRetry(failed.id, failed);
+    await vi.waitFor(() => expect(comp.status()).toBe('idle'));
+    expect(comp.files().map(item => item.status)).toEqual(['done', 'done', 'done']);
+    expect(handler.mock.calls.map(([item]) => item.file.name)).toEqual(['a.txt', 'c.txt', 'b.txt', 'b.txt']);
+  });
+
   it('generates unique IDs for multiple files', () => {
     const fixture = TestBed.createComponent(RuiFileUpload);
     const comp = fixture.componentInstance;

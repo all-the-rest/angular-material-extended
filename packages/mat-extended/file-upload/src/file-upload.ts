@@ -229,7 +229,7 @@ export class RuiFileUpload extends RuiValueAccessor<RuiFileItem[]> {
     }
 
     if (newItems.length > 0) {
-      this.status.set('selected');
+      this.status.set(this.abortControllers.size ? 'uploading' : 'selected');
       this.updateFiles([...currentFiles, ...newItems]);
 
       if (this.autoUpload()) {
@@ -259,62 +259,71 @@ export class RuiFileUpload extends RuiValueAccessor<RuiFileItem[]> {
     const currentFiles = this.files();
     const item = currentFiles.find(f => f.id === id);
     if (item?.preview) URL.revokeObjectURL(item.preview);
+    this.abortControllers.get(id)?.abort();
+    this.abortControllers.delete(id);
 
     const updated = currentFiles.filter(f => f.id !== id);
     this.updateFiles(updated);
 
-    if (updated.length === 0) {
-      this.status.set('idle');
-    }
+    if (updated.length === 0 || this.status() === 'uploading') this.updateUploadStatus();
   }
 
   async startUpload(): Promise<void> {
     const handler = this.uploadHandler();
-    const currentFiles = this.files();
+    const currentFiles = this.files().filter(item =>
+      item.status !== 'done' && item.status !== 'uploading' && !this.abortControllers.has(item.id),
+    );
 
     if (currentFiles.length === 0) return;
-
-    if (handler) {
-      this.status.set('uploading');
+    if (!handler) {
+      this.uploadStart.emit(currentFiles);
+      this.updateUploadStatus();
+      return;
     }
+
+    // Reserve the entire batch before emitting events or awaiting a handler.
+    // Other batches may run concurrently but must never claim these files.
+    const batch = currentFiles.map(item => {
+      const controller = new AbortController();
+      this.abortControllers.set(item.id, controller);
+      return { item, controller };
+    });
+    this.status.set('uploading');
+    this.files.update(files => files.map(file =>
+      this.abortControllers.has(file.id) ? { ...file, status: 'uploading' as const } : file,
+    ));
     this.uploadStart.emit(currentFiles);
-
-    let hasError = false;
-
-    if (handler) {
-      for (const item of currentFiles) {
-        const controller = new AbortController();
-        this.abortControllers.set(item.id, controller);
-
-        this.files.update(files =>
-          files.map(f => f.id === item.id ? { ...f, status: 'uploading' as const } : f),
-        );
-
-        try {
-          await handler(item, controller.signal);
-          if (!controller.signal.aborted) {
-            this.files.update(files =>
-              files.map(f => f.id === item.id ? { ...f, status: 'done' as const, progress: 100 } : f),
-            );
-          }
-        } catch (e: unknown) {
-          if (!controller.signal.aborted) {
-            hasError = true;
-            this.files.update(files =>
-              files.map(f =>
-                f.id === item.id
-                  ? { ...f, status: 'error' as const, error: e instanceof Error ? e.message : 'Upload failed' }
-                  : f,
-              ),
-            );
-          }
-        } finally {
-          this.abortControllers.delete(item.id);
-        }
-      }
+    for (const { item, controller } of batch) {
+      await this.uploadItem(item, controller, handler);
     }
+    this.updateUploadStatus();
+  }
 
-    this.status.set(hasError ? 'error' : 'idle');
+  private async uploadItem(item: RuiFileItem, controller: AbortController, handler: RuiUploadHandler): Promise<void> {
+    try {
+      // A queued file can be cancelled or removed before its handler starts.
+      if (controller.signal.aborted || this.abortControllers.get(item.id) !== controller ||
+          !this.files().some(file => file.id === item.id)) return;
+      await handler(item, controller.signal);
+      if (!controller.signal.aborted) {
+        this.files.update(files => files.map(file => file.id === item.id
+          ? { ...file, status: 'done' as const, progress: 100, error: undefined } : file));
+      }
+    } catch (e: unknown) {
+      if (!controller.signal.aborted) {
+        this.files.update(files => files.map(file => file.id === item.id
+          ? { ...file, status: 'error' as const, error: e instanceof Error ? e.message : 'Upload failed' } : file));
+      }
+    } finally {
+      // Never delete a replacement controller created after cancellation.
+      if (this.abortControllers.get(item.id) === controller) this.abortControllers.delete(item.id);
+      this.updateUploadStatus();
+    }
+  }
+
+  private updateUploadStatus(): void {
+    this.status.set(this.abortControllers.size ? 'uploading'
+      : this.files().some(file => file.status === 'error') ? 'error' : 'idle');
   }
 
   cancelUpload(id: string): void {
@@ -330,6 +339,7 @@ export class RuiFileUpload extends RuiValueAccessor<RuiFileItem[]> {
           : f,
       ),
     );
+    this.updateUploadStatus();
   }
 
   onDropListDropped(event: CdkDragDrop<RuiFileItem[]>): void {
@@ -349,38 +359,14 @@ export class RuiFileUpload extends RuiValueAccessor<RuiFileItem[]> {
 
   onItemRetry(id: string, item: RuiFileItem): void {
     const handler = this.uploadHandler();
-    if (!handler) return;
+    if (!handler || this.abortControllers.has(id)) return;
     this.status.set('uploading');
     const controller = new AbortController();
     this.abortControllers.set(id, controller);
     this.files.update(files =>
       files.map(f => f.id === id ? { ...f, status: 'uploading' as const, progress: 0 } : f),
     );
-    handler(item, controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) {
-          this.files.update(files =>
-            files.map(f => f.id === id ? { ...f, status: 'done' as const, progress: 100 } : f),
-          );
-        }
-      })
-      .catch((e: unknown) => {
-        if (!controller.signal.aborted) {
-          this.files.update(files =>
-            files.map(f =>
-              f.id === id
-                ? { ...f, status: 'error' as const, error: e instanceof Error ? e.message : 'Upload failed' }
-                : f,
-            ),
-          );
-        }
-      })
-      .finally(() => {
-        this.abortControllers.delete(id);
-        if (this.abortControllers.size === 0) {
-          this.status.set('idle');
-        }
-      });
+    void this.uploadItem(item, controller, handler);
   }
 
   onItemStartRename(item: RuiFileItem): void {
